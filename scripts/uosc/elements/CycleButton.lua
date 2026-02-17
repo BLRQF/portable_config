@@ -48,6 +48,24 @@ function CycleButton:init(id, props)
 		else
 			mp.set_property(self.prop, new_value)
 		end
+
+		-- ==========================================
+		-- 【新增】循环模式严格互斥逻辑
+		-- ==========================================
+		if self.prop == 'loop-file' and new_value == 'inf' then
+			mp.set_property('loop-playlist', 'no')
+			set_state('shuffle', false)
+		elseif self.prop == 'loop-playlist' and new_value == 'inf' then
+			mp.set_property('loop-file', 'no')
+			set_state('shuffle', false)
+		elseif self.prop == 'shuffle' and new_value == 'yes' then
+			mp.set_property('loop-file', 'no')
+			mp.set_property('loop-playlist', 'no')
+		end
+		-- ==========================================
+		-- 补丁结束
+		-- ==========================================
+
 	end
 
 	local function handle_change(name, value)
