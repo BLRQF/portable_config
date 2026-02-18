@@ -67,6 +67,7 @@ defaults = {
 
 	scale = 1,
 	scale_fullscreen = 1.3,
+	font = '',
 	font_scale = 1,
 	text_border = 1.2,
 	border_radius = 4,
@@ -102,6 +103,7 @@ defaults = {
 	languages = 'slang,en',
 	subtitles_directory = '~~/subtitles',
 	disable_elements = '',
+	ziggy_path = 'default',
 }
 options = table_copy(defaults)
 function handle_options(changed_options)
@@ -177,7 +179,7 @@ config = {
 	-- sets max rendering frequency in case the
 	-- native rendering frequency could not be detected
 	render_delay = 1 / 60,
-	font = mp.get_property('options/osd-font'),
+	font = options.font ~= '' and options.font or mp.get_property('options/osd-font'),
 	osd_margin_x = mp.get_property('osd-margin-x'),
 	osd_margin_y = mp.get_property('osd-margin-y'),
 	osd_alignment_x = mp.get_property('osd-align-x'),
@@ -334,7 +336,7 @@ function create_default_menu_items()
 				{
 					title = t('Aspect ratio'),
 					items = {
-						{title = t('Default'), value = 'set video-aspect-override "-1"'},
+						{title = t('Default'), value = 'set video-aspect-override no'},
 						{title = '16:9', value = 'set video-aspect-override "16:9"'},
 						{title = '4:3', value = 'set video-aspect-override "4:3"'},
 						{title = '2.35:1', value = 'set video-aspect-override "2.35:1"'},
@@ -443,7 +445,9 @@ require('lib/menus')
 -- Determine path to ziggy
 do
 	local bin = 'ziggy-' .. (state.platform == 'windows' and 'windows.exe' or state.platform)
-	config.ziggy_path = os.getenv('MPV_UOSC_ZIGGY') or join_path(mp.get_script_directory(), join_path('bin', bin))
+	config.ziggy_path = os.getenv('MPV_UOSC_ZIGGY') or
+	options.ziggy_path == 'default' and join_path(mp.get_script_directory(), join_path('bin', bin)) or
+	utils.join_path(mp.command_native({ 'expand-path', options.ziggy_path }), bin)
 end
 
 --[[ STATE UPDATERS ]]
@@ -745,6 +749,7 @@ mp.observe_property('demuxer-cache-state', 'native', function(prop, cache_state)
 		set_state('cache_duration', not cache_state.eof and cache_state['cache-duration'] or nil)
 	else
 		cached_ranges = {}
+		set_state('cache_underrun', false)
 	end
 
 	if not (state.duration and (#cached_ranges > 0 or state.cache == 'yes' or
@@ -805,6 +810,13 @@ function bind_command(name, callback, flags)
 			callback(...)
 		end
 	end, flags)
+end
+
+local function url_decode(url)
+	if not url then return '' end
+	return (url:gsub('%%(%x%x)', function(hex)
+		return string.char(tonumber(hex, 16))
+	end))
 end
 
 bind_command('toggle-ui', function() Elements:toggle({'timeline', 'controls', 'volume', 'top_bar'}) end)
@@ -870,10 +882,11 @@ bind_command('playlist', create_self_updating_menu_opener({
 		local items = {}
 		local force_filename = mp.get_property_native('osd-playlist-entry') == 'filename'
 		for index, item in ipairs(playlist) do
+			local is_url = is_protocol(item.filename)
 			local title = type(item.title) == 'string' and #item.title > 0 and item.title or false
 			items[index] = {
 				title = (not force_filename and title) and title
-					or (is_protocol(item.filename) and item.filename or serialize_path(item.filename).basename),
+					or (is_url and url_decode(item.filename) or serialize_path(item.filename).basename),
 				hint = tostring(index),
 				active = item.current,
 				value = index,
