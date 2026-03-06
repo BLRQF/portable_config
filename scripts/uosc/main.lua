@@ -813,13 +813,6 @@ function bind_command(name, callback, flags)
 	end, flags)
 end
 
-local function url_decode(url)
-	if not url then return '' end
-	return (url:gsub('%%(%x%x)', function(hex)
-		return string.char(tonumber(hex, 16))
-	end))
-end
-
 bind_command('toggle-ui', function() Elements:toggle({'timeline', 'controls', 'volume', 'top_bar'}) end)
 bind_command('flash-ui', function() Elements:flash({'timeline', 'controls', 'volume', 'top_bar'}) end)
 bind_command('flash-timeline', function() Elements:flash({'timeline'}) end)
